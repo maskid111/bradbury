@@ -299,40 +299,78 @@
             document.body.appendChild(clone);
 
             requestAnimationFrame(function() {
-            html2canvas(clone, {
-                scale: 2,
-                useCORS: true,
-                allowTaint: true,
-                backgroundColor: null,
-                width: 1024,
-                height: 1024,
-                windowWidth: 1024,
-                windowHeight: 1024
-            }).then(function(canvas) {
-                clone.remove();
-                var dataUrl = canvas.toDataURL('image/png');
-                var name = document.getElementById('passengerName').value.trim() || 'ticket';
-                var filename = 'genlayer-' + name.toLowerCase().replace(/\s+/g, '-') + '.png';
-
-                // Simple direct download approach that works on all devices
-                var link = document.createElement('a');
-                link.download = filename;
-                link.href = dataUrl;
-                link.style.display = 'none';
-                document.body.appendChild(link);
-                link.click();
-                document.body.removeChild(link);
-                
-            }).catch(function(err) {
-                clone.remove();
-                console.error(err);
-                alert('Sorry, image generation failed. Please try again.');
-            });
+                html2canvas(clone, {
+                    scale: 2,
+                    useCORS: true,
+                    allowTaint: true,
+                    backgroundColor: null,
+                    width: 1024,
+                    height: 1024,
+                    windowWidth: 1024,
+                    windowHeight: 1024,
+                    logging: false,
+                    onclone: function(clonedDoc) {
+                        // Ensure text overlays are visible in the cloned document
+                        const clonedContainer = clonedDoc.getElementById('ticketContainerClone');
+                        if (clonedContainer) {
+                            const overlays = clonedContainer.querySelectorAll('.text-overlay');
+                            overlays.forEach(overlay => {
+                                overlay.style.visibility = 'visible';
+                            });
+                        }
+                    }
+                }).then(function(canvas) {
+                    clone.remove();
+                    
+                    // Convert canvas to blob for better iOS compatibility (seismicflyer approach)
+                    canvas.toBlob(function(blob) {
+                        if (blob) {
+                            // Create object URL from blob
+                            const url = URL.createObjectURL(blob);
+                            const name = document.getElementById('passengerName').value.trim() || 'ticket';
+                            const filename = 'genlayer-' + name.toLowerCase().replace(/\s+/g, '-') + '.png';
+                            
+                            // Create download link - this is the seismicflyer method that works on iPhone
+                            const link = document.createElement('a');
+                            link.href = url;
+                            link.download = filename;
+                            link.style.display = 'none';
+                            
+                            // Append to body, click, and remove
+                            document.body.appendChild(link);
+                            link.click();
+                            
+                            // Clean up
+                            setTimeout(function() {
+                                document.body.removeChild(link);
+                                URL.revokeObjectURL(url);
+                            }, 100);
+                        } else {
+                            // Fallback to data URL if blob fails
+                            const dataUrl = canvas.toDataURL('image/png');
+                            const name = document.getElementById('passengerName').value.trim() || 'ticket';
+                            const filename = 'genlayer-' + name.toLowerCase().replace(/\s+/g, '-') + '.png';
+                            
+                            const link = document.createElement('a');
+                            link.download = filename;
+                            link.href = dataUrl;
+                            link.style.display = 'none';
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                        }
+                    }, 'image/png');
+                    
+                }).catch(function(err) {
+                    clone.remove();
+                    console.error('html2canvas error:', err);
+                    alert('Sorry, image generation failed. Please try again.');
+                });
             });
         }
 
         document.getElementById('passengerName').addEventListener('input', function() {
-            var val = this.value.trim().toUpperCase();
+            const val = this.value.trim().toUpperCase();
             document.getElementById('nameOverlay').textContent = val || 'NAME';
         });
 
