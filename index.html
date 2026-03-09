@@ -230,49 +230,6 @@
                 margin-top: 1.5rem;
             }
         }
-
-        /* iOS: fullscreen modal so user can long-press to save image */
-        .download-modal {
-            display: none;
-            position: fixed;
-            inset: 0;
-            z-index: 9999;
-            background: rgba(0, 0, 0, 0.9);
-            align-items: center;
-            justify-content: center;
-            flex-direction: column;
-            padding: 1rem;
-            box-sizing: border-box;
-        }
-        .download-modal.is-open {
-            display: flex;
-        }
-        .download-modal img {
-            max-width: 100%;
-            max-height: 85vh;
-            object-fit: contain;
-            -webkit-user-select: none;
-            user-select: none;
-            -webkit-touch-callout: default;
-        }
-        .download-modal-hint {
-            color: #bca2ff;
-            font-size: 0.95rem;
-            margin-top: 1rem;
-            text-align: center;
-            padding: 0 1rem;
-        }
-        .download-modal-close {
-            margin-top: 1.5rem;
-            padding: 0.75rem 2rem;
-            background: #110fff;
-            color: #fff;
-            border: none;
-            border-radius: 50px;
-            font-weight: 700;
-            font-size: 1rem;
-            cursor: pointer;
-        }
     </style>
 </head>
 <body>
@@ -328,19 +285,8 @@
         </footer>
     </div>
 
-    <div id="downloadModal" class="download-modal" aria-hidden="true">
-        <img id="downloadModalImage" src="" alt="Your boarding pass">
-        <p class="download-modal-hint">Long-press the image above, then tap &ldquo;Save Image&rdquo;</p>
-        <button type="button" class="download-modal-close" id="downloadModalClose">Done</button>
-    </div>
-
     <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
     <script>
-        function isIOS() {
-            return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-                (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-        }
-
         function downloadTicket() {
             const container = document.getElementById('ticketContainer');
             const clone = container.cloneNode(true);
@@ -368,56 +314,22 @@
                 var name = document.getElementById('passengerName').value.trim() || 'ticket';
                 var filename = 'genlayer-' + name.toLowerCase().replace(/\s+/g, '-') + '.png';
 
-                function showLongPressModal() {
-                    var modal = document.getElementById('downloadModal');
-                    var img = document.getElementById('downloadModalImage');
-                    img.src = dataUrl;
-                    modal.classList.add('is-open');
-                    modal.setAttribute('aria-hidden', 'false');
-                }
-
-                if (navigator.share && navigator.canShare) {
-                    canvas.toBlob(function(blob) {
-                        if (!blob) {
-                            if (isIOS()) showLongPressModal();
-                            else { var a = document.createElement('a'); a.download = filename; a.href = dataUrl; a.click(); }
-                            return;
-                        }
-                        var file = new File([blob], filename, { type: 'image/png' });
-                        if (navigator.canShare({ files: [file] })) {
-                            navigator.share({ files: [file] }).catch(function(err) {
-                                if (err.name !== 'AbortError' && isIOS()) showLongPressModal();
-                                else if (err.name !== 'AbortError' && !isIOS()) {
-                                    var a = document.createElement('a'); a.download = filename; a.href = dataUrl; a.click();
-                                }
-                            });
-                        } else {
-                            if (isIOS()) showLongPressModal();
-                            else { var a = document.createElement('a'); a.download = filename; a.href = dataUrl; a.click(); }
-                        }
-                    }, 'image/png');
-                } else {
-                    if (isIOS()) showLongPressModal();
-                    else {
-                        var link = document.createElement('a');
-                        link.download = filename;
-                        link.href = dataUrl;
-                        link.click();
-                    }
-                }
+                // Simple direct download approach that works on all devices
+                var link = document.createElement('a');
+                link.download = filename;
+                link.href = dataUrl;
+                link.style.display = 'none';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                
             }).catch(function(err) {
                 clone.remove();
                 console.error(err);
+                alert('Sorry, image generation failed. Please try again.');
             });
             });
         }
-
-        document.getElementById('downloadModalClose').addEventListener('click', function() {
-            var modal = document.getElementById('downloadModal');
-            modal.classList.remove('is-open');
-            modal.setAttribute('aria-hidden', 'true');
-            document.getElementById('downloadModalImage').removeAttribute('src');
-        });
 
         document.getElementById('passengerName').addEventListener('input', function() {
             var val = this.value.trim().toUpperCase();
