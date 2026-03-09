@@ -98,26 +98,6 @@
             box-shadow: 0 0 0 3px rgba(17, 15, 255, 0.2);
         }
 
-        .generate-btn {
-            width: 100%;
-            padding: 1.2rem;
-            background: linear-gradient(135deg, #110fff 0%, #282B5D 100%);
-            color: #FFFFFF;
-            border: none;
-            border-radius: 12px;
-            font-size: 1.1rem;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            text-transform: uppercase;
-        }
-
-        .generate-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 30px rgba(17, 15, 255, 0.5);
-            background: linear-gradient(135deg, #282B5D 0%, #110fff 100%);
-        }
-
         .preview-section {
             display: flex;
             flex-direction: column;
@@ -164,18 +144,24 @@
             transform-origin: left center;
         }
 
-        /* Passenger Name - Percentage positions (360/1024, 210/1024) so placement is correct at any size */
+        /* Passenger Name - Percentage positions so placement is correct at 1024px (download) */
         .passenger-name {
             left: 35.56%;
             top: 22.51%;
-            font-size: 3.10cqi;  /* 35px at 1024px = 3.42% of container width */
+            font-size: 3.10cqi;
+        }
+        /* On smaller previews (mobile/tablet), nudge name up so it doesn't sit on the ticket line */
+        @container ticket (max-width: 1023px) {
+            .passenger-name {
+                top: 21.2%;
+            }
         }
 
         /* Class Type - Percentage positions (340/1024, 540/1024) so placement is correct at any size */
         .class-type {
             left: 33.2%;
             top: 56.23%;
-            font-size: 1.76cqi;  /* 18px at 1024px = 1.76% of container width */
+            font-size: 1.76cqi;
         }
 
         .download-section {
@@ -244,6 +230,49 @@
                 margin-top: 1.5rem;
             }
         }
+
+        /* iOS: fullscreen modal so user can long-press to save image */
+        .download-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: rgba(0, 0, 0, 0.9);
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            padding: 1rem;
+            box-sizing: border-box;
+        }
+        .download-modal.is-open {
+            display: flex;
+        }
+        .download-modal img {
+            max-width: 100%;
+            max-height: 85vh;
+            object-fit: contain;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: default;
+        }
+        .download-modal-hint {
+            color: #bca2ff;
+            font-size: 0.95rem;
+            margin-top: 1rem;
+            text-align: center;
+            padding: 0 1rem;
+        }
+        .download-modal-close {
+            margin-top: 1.5rem;
+            padding: 0.75rem 2rem;
+            background: #110fff;
+            color: #fff;
+            border: none;
+            border-radius: 50px;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+        }
     </style>
 </head>
 <body>
@@ -263,16 +292,14 @@
                 <div class="form-group">
                     <label for="classSelect">Travel Class</label>
                     <select id="classSelect">
-                        <option value="" disabled selected>Select class</option>
-                        <option value="Molecule">Molecule</option>
+                        <option value="" disabled>Select class</option>
+                        <option value="Molecule" selected>Molecule</option>
                         <option value="Synapse">Synapse</option>
                         <option value="Brain">Brain</option>
                         <option value="Singularity">Singularity</option>
                         <option value="Discord Core">Discord Core</option>
                     </select>
                 </div>
-
-                <button class="generate-btn" onclick="updateTicket()">Generate Pass</button>
             </div>
 
             <div class="preview-section">
@@ -282,8 +309,8 @@
                     <img src="Template.jpg" class="ticket-image" id="ticketImage" alt="Boarding Pass Template">
                     
                     <!-- Dynamic text overlays at fixed pixel positions -->
-                    <div class="text-overlay passenger-name" id="nameOverlay">CUPZ</div>
-                    <div class="text-overlay class-type" id="classOverlay">BRAIN</div>
+                    <div class="text-overlay passenger-name" id="nameOverlay">NAME</div>
+                    <div class="text-overlay class-type" id="classOverlay">MOLECULE</div>
                 </div>
                 </div>
 
@@ -301,39 +328,32 @@
         </footer>
     </div>
 
+    <div id="downloadModal" class="download-modal" aria-hidden="true">
+        <img id="downloadModalImage" src="" alt="Your boarding pass">
+        <p class="download-modal-hint">Long-press the image above, then tap &ldquo;Save Image&rdquo;</p>
+        <button type="button" class="download-modal-close" id="downloadModalClose">Done</button>
+    </div>
+
     <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
     <script>
-        function updateTicket() {
-            const name = document.getElementById('passengerName').value.trim().toUpperCase();
-            const travelClass = document.getElementById('classSelect').value;
-
-            if (!name) {
-                alert('Please enter your name');
-                return;
-            }
-            if (!travelClass) {
-                alert('Please select a class');
-                return;
-            }
-
-            // Update text overlays
-            document.getElementById('nameOverlay').textContent = name;
-            document.getElementById('classOverlay').textContent = travelClass;
+        function isIOS() {
+            return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         }
 
         function downloadTicket() {
             const container = document.getElementById('ticketContainer');
-            const prevWidth = container.style.width;
-            const prevHeight = container.style.height;
-            const prevMaxWidth = container.style.maxWidth;
-            const prevMaxHeight = container.style.maxHeight;
-            // Force 1024x1024 so % and cqi resolve to correct pixels for the download
-            container.style.width = '1024px';
-            container.style.height = '1024px';
-            container.style.maxWidth = 'none';
-            container.style.maxHeight = 'none';
+            const clone = container.cloneNode(true);
+            clone.id = 'ticketContainerClone';
+            clone.style.position = 'fixed';
+            clone.style.left = '-9999px';
+            clone.style.top = '0';
+            clone.style.width = '1024px';
+            clone.style.height = '1024px';
+            document.body.appendChild(clone);
 
-            html2canvas(container, {
+            requestAnimationFrame(function() {
+            html2canvas(clone, {
                 scale: 2,
                 useCORS: true,
                 allowTaint: true,
@@ -342,29 +362,40 @@
                 height: 1024,
                 windowWidth: 1024,
                 windowHeight: 1024
-            }).then(canvas => {
-                container.style.width = prevWidth;
-                container.style.height = prevHeight;
-                container.style.maxWidth = prevMaxWidth;
-                container.style.maxHeight = prevMaxHeight;
-                const link = document.createElement('a');
-                const name = document.getElementById('passengerName').value.trim() || 'ticket';
-                link.download = `genlayer-${name.toLowerCase().replace(/\s+/g, '-')}.png`;
-                link.href = canvas.toDataURL();
-                link.click();
+            }).then(function(canvas) {
+                clone.remove();
+                const dataUrl = canvas.toDataURL('image/png');
+
+                if (isIOS()) {
+                    var modal = document.getElementById('downloadModal');
+                    var img = document.getElementById('downloadModalImage');
+                    img.src = dataUrl;
+                    modal.classList.add('is-open');
+                    modal.setAttribute('aria-hidden', 'false');
+                } else {
+                    var link = document.createElement('a');
+                    var name = document.getElementById('passengerName').value.trim() || 'ticket';
+                    link.download = 'genlayer-' + name.toLowerCase().replace(/\s+/g, '-') + '.png';
+                    link.href = dataUrl;
+                    link.click();
+                }
             }).catch(function(err) {
-                container.style.width = prevWidth;
-                container.style.height = prevHeight;
-                container.style.maxWidth = prevMaxWidth;
-                container.style.maxHeight = prevMaxHeight;
+                clone.remove();
                 console.error(err);
+            });
             });
         }
 
-        // Live preview as user types
+        document.getElementById('downloadModalClose').addEventListener('click', function() {
+            var modal = document.getElementById('downloadModal');
+            modal.classList.remove('is-open');
+            modal.setAttribute('aria-hidden', 'true');
+            document.getElementById('downloadModalImage').removeAttribute('src');
+        });
+
         document.getElementById('passengerName').addEventListener('input', function() {
-            const val = this.value.trim().toUpperCase();
-            document.getElementById('nameOverlay').textContent = val || 'CUPZ';
+            var val = this.value.trim().toUpperCase();
+            document.getElementById('nameOverlay').textContent = val || 'NAME';
         });
 
         document.getElementById('classSelect').addEventListener('change', function() {
