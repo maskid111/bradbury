@@ -364,20 +364,46 @@
                 windowHeight: 1024
             }).then(function(canvas) {
                 clone.remove();
-                const dataUrl = canvas.toDataURL('image/png');
+                var dataUrl = canvas.toDataURL('image/png');
+                var name = document.getElementById('passengerName').value.trim() || 'ticket';
+                var filename = 'genlayer-' + name.toLowerCase().replace(/\s+/g, '-') + '.png';
 
-                if (isIOS()) {
+                function showLongPressModal() {
                     var modal = document.getElementById('downloadModal');
                     var img = document.getElementById('downloadModalImage');
                     img.src = dataUrl;
                     modal.classList.add('is-open');
                     modal.setAttribute('aria-hidden', 'false');
+                }
+
+                if (navigator.share && navigator.canShare) {
+                    canvas.toBlob(function(blob) {
+                        if (!blob) {
+                            if (isIOS()) showLongPressModal();
+                            else { var a = document.createElement('a'); a.download = filename; a.href = dataUrl; a.click(); }
+                            return;
+                        }
+                        var file = new File([blob], filename, { type: 'image/png' });
+                        if (navigator.canShare({ files: [file] })) {
+                            navigator.share({ files: [file] }).catch(function(err) {
+                                if (err.name !== 'AbortError' && isIOS()) showLongPressModal();
+                                else if (err.name !== 'AbortError' && !isIOS()) {
+                                    var a = document.createElement('a'); a.download = filename; a.href = dataUrl; a.click();
+                                }
+                            });
+                        } else {
+                            if (isIOS()) showLongPressModal();
+                            else { var a = document.createElement('a'); a.download = filename; a.href = dataUrl; a.click(); }
+                        }
+                    }, 'image/png');
                 } else {
-                    var link = document.createElement('a');
-                    var name = document.getElementById('passengerName').value.trim() || 'ticket';
-                    link.download = 'genlayer-' + name.toLowerCase().replace(/\s+/g, '-') + '.png';
-                    link.href = dataUrl;
-                    link.click();
+                    if (isIOS()) showLongPressModal();
+                    else {
+                        var link = document.createElement('a');
+                        link.download = filename;
+                        link.href = dataUrl;
+                        link.click();
+                    }
                 }
             }).catch(function(err) {
                 clone.remove();
